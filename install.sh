@@ -2,54 +2,51 @@
 # multi-perspective-agents installer for Linux/macOS/WSL
 
 set -e
-
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 AGENTS_DIR="$HOME/.claude/agents"
-SOURCE_DIR="$(cd "$(dirname "$0")" && pwd)/agents"
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-RED='\033[0;31m'
-CYAN='\033[0;36m'
-NC='\033[0m'
+SKILLS_DIR="$HOME/.claude/skills/team-investigation"
+GREEN='\033[0;32m' YELLOW='\033[0;33m' RED='\033[0;31m' CYAN='\033[0;36m' NC='\033[0m'
 
 echo ""
 echo -e "${CYAN}=== multi-perspective-agents installer ===${NC}"
 echo ""
 
-# Check Claude Code
 if command -v claude &> /dev/null; then
-    VERSION=$(claude --version 2>/dev/null || echo "unknown")
-    echo -e "${GREEN}[OK] Claude Code: ${VERSION}${NC}"
+    echo -e "${GREEN}[OK] Claude Code: $(claude --version 2>/dev/null)${NC}"
 else
-    echo -e "${RED}[ERROR] Claude Code が見つかりません。先にインストールしてください。${NC}"
-    exit 1
+    echo -e "${RED}[ERROR] Claude Code が見つかりません。${NC}"; exit 1
 fi
 
-# Create directory
+# --- Agents ---
+echo -e "\n${CYAN}--- Agents ---${NC}"
 mkdir -p "$AGENTS_DIR"
-echo -e "${GREEN}[OK] ディレクトリ確認: ${AGENTS_DIR}${NC}"
-
-# Copy agents
 COUNT=0
-for agent in "$SOURCE_DIR"/*.md; do
+for agent in "$SCRIPT_DIR/agents/"*.md; do
     NAME=$(basename "$agent")
     DEST="$AGENTS_DIR/$NAME"
-
     if [ -f "$DEST" ]; then
-        echo -ne "${YELLOW}[SKIP] ${NAME} は既に存在します。上書きしますか? (y/N): ${NC}"
-        read -r ANSWER
-        if [ "$ANSWER" != "y" ]; then
-            echo "       スキップしました"
-            continue
-        fi
+        echo -ne "${YELLOW}[SKIP] ${NAME} 上書き? (y/N): ${NC}"; read -r ANS
+        [ "$ANS" != "y" ] && continue
     fi
-
     cp "$agent" "$DEST"
-    echo -e "${GREEN}[OK] ${NAME} をインストール${NC}"
+    echo -e "${GREEN}[OK] ${NAME}${NC}"
     COUNT=$((COUNT + 1))
 done
 
-echo ""
-echo -e "${CYAN}=== インストール完了 (${COUNT} ファイル) ===${NC}"
-echo ""
-echo -e "確認コマンド: claude agents"
+# --- Skills ---
+echo -e "\n${CYAN}--- Skills ---${NC}"
+mkdir -p "$SKILLS_DIR"
+SKILL_SRC="$SCRIPT_DIR/skills/team-investigation/SKILL.md"
+SKILL_DST="$SKILLS_DIR/SKILL.md"
+if [ -f "$SKILL_DST" ]; then
+    echo -ne "${YELLOW}[SKIP] SKILL.md 上書き? (y/N): ${NC}"; read -r ANS
+    [ "$ANS" != "y" ] || { cp "$SKILL_SRC" "$SKILL_DST"; echo -e "${GREEN}[OK] team-investigation/SKILL.md${NC}"; COUNT=$((COUNT+1)); }
+else
+    cp "$SKILL_SRC" "$SKILL_DST"
+    echo -e "${GREEN}[OK] team-investigation/SKILL.md${NC}"
+    COUNT=$((COUNT + 1))
+fi
+
+echo -e "\n${CYAN}=== 完了 (${COUNT} ファイル) ===${NC}"
+echo "確認: claude agents"
 echo ""
